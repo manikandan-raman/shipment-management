@@ -7,7 +7,8 @@ import {
 } from '@nestjs/common';
 import { CreateShipmentDto } from './dto/create-shipment.dto';
 import { UpdateShipmentDto } from './dto/update-shipment.dto';
-import { eq } from 'drizzle-orm';
+import { ShipmentFilterDto } from './dto/shipment.dto';
+import { eq, ilike } from 'drizzle-orm';
 import { shipment, shipmentMaterial, shipmentRoute } from '../database/schema';
 import { InjectDB } from '../shared/decorators/inject-pg.decorator';
 import { PGDatabase } from '../shared/types/database';
@@ -24,16 +25,11 @@ export class ShipmentService {
 
   async create(createShipmentDto: CreateShipmentDto) {
     try {
-      if (
-        createShipmentDto.routes.length !== createShipmentDto.material.length
-      ) {
-        throw new BadRequestException('All add routes should have material');
-      }
-
       const shipmentData = await this.db.transaction(async (tx) => {
         const [newShipment] = await tx
           .insert(shipment)
           .values({
+            shipmentNumber: createShipmentDto.shipmentNumber,
             transportationId: createShipmentDto.transportationId,
             vehicleTypeId: createShipmentDto.vehicleTypeId,
           })
@@ -94,9 +90,13 @@ export class ShipmentService {
     }
   }
 
-  async findAll() {
+  async findAll(queryParams: ShipmentFilterDto) {
     try {
+      const search = `%${queryParams.search}%`;
       const shipments = await this.db.query.shipment.findMany({
+        where: queryParams.search
+          ? ilike(shipment.shipmentNumber, search)
+          : undefined,
         with: {
           transportation: true,
           vehicleType: true,
@@ -123,6 +123,7 @@ export class ShipmentService {
 
       const obj: ShipmenListtDto = {
         id: ship.id,
+        shipmentNumber: ship.shipmentNumber,
         source,
         destination,
         weight: String(
@@ -141,7 +142,9 @@ export class ShipmentService {
             );
           }, 0),
         ),
-        quantity: 0,
+        quantity: ship.shipmentMaterial.reduce((accumulator, currentValue) => {
+          return accumulator + currentValue.quantity;
+        }, 0),
         transporation: ship.transportation,
         vehicleType: ship.vehicleType,
         createdAt: ship.createdAt,
@@ -190,6 +193,7 @@ export class ShipmentService {
 
       return {
         id: shipmentData.id,
+        shipmentNumber: shipmentData.shipmentNumber,
         transportationId: shipmentData.transportationId,
         vehicleTypeId: shipmentData.vehicleTypeId,
         routes,
@@ -206,15 +210,6 @@ export class ShipmentService {
   }
 
   async update(id: number, updateShipmentDto: UpdateShipmentDto) {
-    if (
-      updateShipmentDto &&
-      updateShipmentDto.routes &&
-      updateShipmentDto.material &&
-      updateShipmentDto.routes.length !== updateShipmentDto.material.length
-    ) {
-      throw new BadRequestException('All add routes should have material');
-    }
-
     await this.findOne(id);
 
     try {
@@ -222,6 +217,7 @@ export class ShipmentService {
         const [updatedShipment] = await tx
           .update(shipment)
           .set({
+            shipmentNumber: updateShipmentDto.shipmentNumber,
             transportationId: updateShipmentDto.transportationId,
             vehicleTypeId: updateShipmentDto.vehicleTypeId,
             updatedAt: new Date(),
@@ -259,6 +255,11 @@ export class ShipmentService {
           Array.isArray(createdRoutes) &&
           createdRoutes.length > 0
         ) {
+          // Delete existing materials before inserting new ones
+          await tx
+            .delete(shipmentMaterial)
+            .where(eq(shipmentMaterial.shipmentId, id));
+
           const materialPromises = updateShipmentDto.material.map(
             async (mat) => {
               const matchingRoute = createdRoutes

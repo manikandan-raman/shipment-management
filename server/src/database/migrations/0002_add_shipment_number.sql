@@ -1,0 +1,1 @@
+ALTER TABLE "shipment" ADD COLUMN "shipment_number" varchar(25) NOT NULL;

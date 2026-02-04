@@ -8,10 +8,12 @@ import {
   Delete,
   HttpCode,
   HttpStatus,
+  Query,
 } from '@nestjs/common';
 import { ApiNotFoundResponse } from '@nestjs/swagger';
 import { CreateVehicleTypeDto } from './dto/create-vehicle-type.dto';
 import { UpdateVehicleTypeDto } from './dto/update-vehicle-type.dto';
+import { VehicleTypeFilterDto } from './dto/vehicle-type.dto';
 import { VehicleTypeService } from './vehicle-type.service';
 
 @Controller('vehicle-types')
@@ -25,8 +27,8 @@ export class VehicleTypeController {
   }
 
   @Get()
-  findAll() {
-    return this.vehicleTypeService.findAll();
+  findAll(@Query() queryParams: VehicleTypeFilterDto) {
+    return this.vehicleTypeService.findAll(queryParams);
   }
 
   @ApiNotFoundResponse()

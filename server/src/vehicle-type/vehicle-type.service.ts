@@ -5,12 +5,13 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { eq, ilike } from 'drizzle-orm';
 import { shipment, vehicleType } from '../database/schema';
 import { InjectDB } from '../shared/decorators/inject-pg.decorator';
 import { PGDatabase } from '../shared/types/database';
 import { CreateVehicleTypeDto } from './dto/create-vehicle-type.dto';
 import { UpdateVehicleTypeDto } from './dto/update-vehicle-type.dto';
+import { VehicleTypeFilterDto } from './dto/vehicle-type.dto';
 
 @Injectable()
 export class VehicleTypeService {
@@ -39,9 +40,14 @@ export class VehicleTypeService {
     }
   }
 
-  async findAll() {
+  async findAll(queryParams: VehicleTypeFilterDto) {
     try {
-      const vehicleTypes = await this.db.query.vehicleType.findMany();
+      const search = `%${queryParams.search}%`;
+      const vehicleTypes = await this.db.query.vehicleType.findMany({
+        where: queryParams.search
+          ? ilike(vehicleType.name, search)
+          : undefined,
+      });
       return vehicleTypes;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';

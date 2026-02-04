@@ -2,17 +2,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { useNavigate } from "react-router";
 import type { MaterialListItem } from "./schema/material.schema";
+import { useState } from "react";
 
 export const MaterialList: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [applySearch, setApplySearch] = useState("");
 
   const { isPending, error, data } = useQuery<MaterialListItem[]>({
-    queryKey: ["materials"],
+    queryKey: ["materials", applySearch],
     queryFn: async () => {
       const response = await axios({
         method: "GET",
-        url: "http://localhost:5002/materials",
+        url: `http://localhost:5002/materials${applySearch ? `?search=${applySearch}` : ""}`,
       });
       return response.data;
     },
@@ -47,6 +50,21 @@ export const MaterialList: React.FC = () => {
           + Add
         </button>
       </div>
+
+      <input
+        type="text"
+        id="search"
+        className="w-1/2 mb-2 px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-gray-900 focus:border-gray-900"
+        placeholder="Search"
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      <button
+        onClick={() => setApplySearch(search)}
+        className="ml-2 h-11"
+        type="button"
+      >
+        Search
+      </button>
 
       <div className="bg-white border border-gray-200 rounded-md overflow-hidden">
         <table className="w-full">

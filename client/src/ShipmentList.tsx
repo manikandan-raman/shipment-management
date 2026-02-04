@@ -2,17 +2,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { useNavigate } from "react-router";
 import type { ShipmentListItem } from "./schema/shipment.schema";
+import { useState } from "react";
 
 export const ShipmentList: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [applySearch, setApplySearch] = useState("");
 
   const { isPending, error, data } = useQuery<ShipmentListItem[]>({
-    queryKey: ["shipments"],
+    queryKey: ["shipments", applySearch],
     queryFn: async () => {
       const response = await axios({
         method: "GET",
-        url: "http://localhost:5002/shipments",
+        url: `http://localhost:5002/shipments${applySearch ? `?search=${applySearch}` : ""}`,
       });
       return response.data;
     },
@@ -48,10 +51,28 @@ export const ShipmentList: React.FC = () => {
         </button>
       </div>
 
+      <input
+        type="text"
+        id="search"
+        className="w-1/2 mb-2 px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-gray-900 focus:border-gray-900"
+        placeholder="Search"
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      <button
+        onClick={() => setApplySearch(search)}
+        className="ml-2 h-11"
+        type="button"
+      >
+        Search
+      </button>
+
       <div className="bg-white border border-gray-200 rounded-md overflow-hidden">
         <table className="w-full">
           <thead className="bg-gray-50 border-b border-gray-200">
             <tr>
+              <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">
+                ShipmentNumber
+              </th>
               <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">
                 Transportation
               </th>
@@ -103,6 +124,9 @@ export const ShipmentList: React.FC = () => {
                   key={item.id}
                   className="border-b border-gray-200 last:border-b-0"
                 >
+                  <td className="px-4 py-3 text-sm text-gray-900">
+                    {item.shipmentNumber}
+                  </td>
                   <td className="px-4 py-3 text-sm text-gray-900">
                     {item.transporation.name}
                   </td>
@@ -172,10 +196,10 @@ export const ShipmentList: React.FC = () => {
                 </tr>
               ))
             ) : (
-              <tr>
+              <tr className="w-full">
                 <td
                   colSpan={5}
-                  className="px-4 py-8 text-center text-sm text-gray-500"
+                  className="w-full px-4 py-8 text-center text-sm text-gray-500"
                 >
                   No records found
                 </td>

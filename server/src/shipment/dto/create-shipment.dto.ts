@@ -1,9 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsArray, IsNumber } from 'class-validator';
+import { IsArray, IsNumber, IsString } from 'class-validator';
 import { CreateShipmentMaterialDto } from './create-shipment-material.dto';
 import { CreateShipmentRouteDto } from './create-shipment-route.dto';
 
 export class CreateShipmentDto {
+  @ApiProperty({ required: true })
+  @IsString()
+  shipmentNumber: string;
+
   @ApiProperty({ required: true })
   @IsNumber()
   transportationId: number;

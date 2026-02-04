@@ -6,7 +6,8 @@ import {
 } from '@nestjs/common';
 import { CreateMaterialDto } from './dto/create-material.dto';
 import { UpdateMaterialDto } from './dto/update-material.dto';
-import { eq } from 'drizzle-orm';
+import { MaterialFilterDto } from './dto/material.dto';
+import { eq, ilike, or } from 'drizzle-orm';
 import { material } from '../database/schema';
 import { InjectDB } from '../shared/decorators/inject-pg.decorator';
 import { PGDatabase } from '../shared/types/database';
@@ -36,9 +37,14 @@ export class MaterialService {
     }
   }
 
-  async findAll() {
+  async findAll(queryParams: MaterialFilterDto) {
     try {
-      const materials = await this.db.query.material.findMany();
+      const search = `%${queryParams.search}%`;
+      const materials = await this.db.query.material.findMany({
+        where: queryParams.search
+          ? or(ilike(material.name, search), ilike(material.category, search))
+          : undefined,
+      });
       return materials;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';

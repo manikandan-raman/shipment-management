@@ -1,4 +1,4 @@
-import { integer, pgTable } from 'drizzle-orm/pg-core';
+import { integer, pgTable, varchar } from 'drizzle-orm/pg-core';
 import {
   InferInsertModel,
   InferSelectModel,
@@ -14,6 +14,7 @@ import { shipmentMaterial } from './shipment-material.schema';
 
 export const shipment = pgTable('shipment', {
   id: serial().primaryKey(),
+  shipmentNumber: varchar({ length: 25 }).notNull(),
   transportationId: integer().notNull(),
   vehicleTypeId: integer().notNull(),
   createdAt: timestamp().defaultNow(),

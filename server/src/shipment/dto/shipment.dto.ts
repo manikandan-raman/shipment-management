@@ -5,10 +5,20 @@ import { VehicleTypeDto } from '../../vehicle-type/dto/vehicle-type.dto';
 import { ShipmentRouteDto } from './shipment-route.dto';
 import { ShipmentMaterialDto } from './shipment-material.dto';
 
+export class ShipmentFilterDto {
+  @ApiProperty({ required: false })
+  @IsOptional()
+  search: string;
+}
+
 export class ShipmentDto {
   @ApiProperty({ required: false })
   @IsNumber()
   id: number;
+
+  @ApiProperty({ required: true })
+  @IsNumber()
+  shipmentNumber: number;
 
   @ApiProperty({ required: true })
   @IsString()

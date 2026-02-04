@@ -8,10 +8,12 @@ import {
   Delete,
   HttpCode,
   HttpStatus,
+  Query,
 } from '@nestjs/common';
 import { MaterialService } from './material.service';
 import { CreateMaterialDto } from './dto/create-material.dto';
 import { UpdateMaterialDto } from './dto/update-material.dto';
+import { MaterialFilterDto } from './dto/material.dto';
 import { ApiNotFoundResponse } from '@nestjs/swagger';
 
 @Controller('materials')
@@ -25,8 +27,8 @@ export class MaterialController {
   }
 
   @Get()
-  findAll() {
-    return this.materialService.findAll();
+  findAll(@Query() queryParams: MaterialFilterDto) {
+    return this.materialService.findAll(queryParams);
   }
 
   @ApiNotFoundResponse()

@@ -8,6 +8,10 @@ export class ShipmenListtDto {
   @IsNumber()
   id: number;
 
+  @ApiProperty({ required: true })
+  @IsNumber()
+  shipmentNumber: number;
+
   @ApiProperty({ required: true, type: TransportationDto })
   @IsString()
   transporation: TransportationDto;

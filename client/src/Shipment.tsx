@@ -36,10 +36,13 @@ export const Shipment: React.FC = () => {
     handleSubmit,
     control,
     reset,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<ShipmentType>({
     resolver: zodResolver(shipmentSchema),
     defaultValues: {
+      shipmentNumber: "",
       transportationId: 0,
       vehicleTypeId: 0,
       routes: [{ source: "", destination: "" }],
@@ -50,7 +53,7 @@ export const Shipment: React.FC = () => {
           destination: "",
           weight: "",
           volume: "",
-          quantity: 0,
+          quantity: 1,
         },
       ],
     },
@@ -67,6 +70,28 @@ export const Shipment: React.FC = () => {
     append: appendMaterial,
     remove: removeMaterial,
   } = useFieldArray({ control, name: "material" });
+
+  // Watch routes to populate the route dropdown in materials
+  const watchedRoutes = watch("routes");
+  // Watch materials to get current source/destination values for the route dropdown
+  const watchedMaterials = watch("material");
+
+  // Handle route selection for a material - splits "source - destination" and sets both fields
+  const handleRouteSelection = (index: number, value: string) => {
+    if (value === "") {
+      setValue(`material.${index}.source`, "");
+      setValue(`material.${index}.destination`, "");
+    } else {
+      const [source, destination] = value.split(" - ");
+      setValue(`material.${index}.source`, source || "");
+      setValue(`material.${index}.destination`, destination || "");
+    }
+  };
+
+  // Get valid routes (both source and destination filled)
+  const validRoutes = (watchedRoutes || []).filter(
+    (r) => r.source && r.destination,
+  );
 
   const { data: transportations = [] } = useQuery<Transportation[]>({
     queryKey: ["transportations"],
@@ -103,38 +128,53 @@ export const Shipment: React.FC = () => {
 
   useEffect(() => {
     if (shipmentData) {
-      console.log({ shipmentData });
+      // Map materials to ensure proper structure and filter out empty entries
+      const materials = (shipmentData.material ?? [])
+        .filter(
+          (m: { materialId?: number; quantity?: number }) =>
+            m.materialId && m.materialId !== 0,
+        )
+        .map(
+          (m: {
+            materialId: number;
+            source?: string;
+            destination?: string;
+            weight?: string;
+            volume?: string;
+            quantity?: number;
+          }) => ({
+            materialId: m.materialId,
+            source: m.source ?? "",
+            destination: m.destination ?? "",
+            weight: m.weight ?? "",
+            volume: m.volume ?? "",
+            quantity: m.quantity ?? 1,
+          }),
+        );
+
       reset({
+        shipmentNumber: shipmentData.shipmentNumber ?? "",
         transportationId: shipmentData.transportationId,
         vehicleTypeId: shipmentData.vehicleTypeId,
         routes: shipmentData.routes?.length
           ? shipmentData.routes
           : [{ source: "", destination: "" }],
-        material: shipmentData.material?.length
-          ? shipmentData.material
-          : [
-              {
-                materialId: 0,
-                source: "",
-                destination: "",
-                weight: "",
-                volume: "",
-                quantity: "",
-              },
-            ],
+        material: materials.length > 0 ? materials : [],
       });
     }
   }, [shipmentData, reset]);
 
-  // const clearEmptySourceDest = (data: ShipmentType) => {
-  //   data = {
-  //     ...data,
-  //     routes: data.routes.filter(
-  //       (d) => d.source !== "" && d.destination !== "",
-  //     ),
-  //   };
-  //   return data;
-  // };
+  const clearEmptyMaterials = (data: ShipmentType) => {
+    return {
+      ...data,
+      material: data.material.filter(
+        (m) => m.materialId !== 0 && m.quantity > 0,
+      ),
+      routes: data.routes.filter(
+        (r) => r.source !== "" && r.destination !== "",
+      ),
+    };
+  };
 
   const createMutation = useMutation({
     mutationFn: async (data: ShipmentType) => {
@@ -170,10 +210,11 @@ export const Shipment: React.FC = () => {
   });
 
   const onSubmit: SubmitHandler<ShipmentType> = (data) => {
+    const clearedData = clearEmptyMaterials(data);
     if (isEditMode) {
-      updateMutation.mutate(data);
+      updateMutation.mutate(clearedData);
     } else {
-      createMutation.mutate(data);
+      createMutation.mutate(clearedData);
     }
   };
 
@@ -192,6 +233,26 @@ export const Shipment: React.FC = () => {
   return (
     <div className="w-3/4">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <div className="w-1/3">
+          <label
+            htmlFor="gstNo"
+            className="block text-sm font-medium text-gray-700 mb-1"
+          >
+            Shipment Number <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="text"
+            id="gstNo"
+            {...register("shipmentNumber")}
+            className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-gray-900 focus:border-gray-900"
+            placeholder="Enter Shipment number"
+          />
+          {errors.shipmentNumber && (
+            <p className="mt-1 text-sm text-red-600">
+              {errors.shipmentNumber.message}
+            </p>
+          )}
+        </div>
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label htmlFor="transportationId" className={labelClass}>
@@ -263,7 +324,14 @@ export const Shipment: React.FC = () => {
                 className="flex gap-3 items-start p-3 bg-white border border-gray-200 rounded-md"
               >
                 <div className="flex-1">
+                  <label
+                    htmlFor="source"
+                    className="block text-sm font-medium text-gray-700 mb-1"
+                  >
+                    Source
+                  </label>
                   <input
+                    id="source"
                     type="text"
                     {...register(`routes.${index}.source`)}
                     className={inputClass}
@@ -276,7 +344,14 @@ export const Shipment: React.FC = () => {
                   )}
                 </div>
                 <div className="flex-1">
+                  <label
+                    htmlFor="destination"
+                    className="block text-sm font-medium text-gray-700 mb-1"
+                  >
+                    Destination
+                  </label>
                   <input
+                    id="destination"
                     type="text"
                     {...register(`routes.${index}.destination`)}
                     className={inputClass}
@@ -316,7 +391,7 @@ export const Shipment: React.FC = () => {
                   destination: "",
                   weight: "",
                   volume: "",
-                  quantity: 0,
+                  quantity: 1,
                 })
               }
               className="text-sm text-white hover:text-gray-700"
@@ -337,11 +412,18 @@ export const Shipment: React.FC = () => {
               >
                 <div className="flex gap-3 items-start">
                   <div className="w-40">
+                    <label
+                      htmlFor="material"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                      Material
+                    </label>
                     <select
                       {...register(`material.${index}.materialId`, {
                         valueAsNumber: true,
                       })}
                       className={selectClass}
+                      id="material"
                     >
                       <option value={0}>Select Material</option>
                       {materials.map((m) => (
@@ -357,7 +439,14 @@ export const Shipment: React.FC = () => {
                     )}
                   </div>
                   <div className="flex-1">
+                    <label
+                      htmlFor="weight"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                      Weight
+                    </label>
                     <input
+                      id="weight"
                       type="text"
                       {...register(`material.${index}.weight`)}
                       className={inputClass}
@@ -370,7 +459,14 @@ export const Shipment: React.FC = () => {
                     )}
                   </div>
                   <div className="flex-1">
+                    <label
+                      htmlFor="volume"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                      Volume
+                    </label>
                     <input
+                      id="volume"
                       type="text"
                       {...register(`material.${index}.volume`)}
                       className={inputClass}
@@ -383,9 +479,18 @@ export const Shipment: React.FC = () => {
                     )}
                   </div>
                   <div className="flex-1">
+                    <label
+                      htmlFor="quantity"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                      Quantity
+                    </label>
                     <input
+                      id="quantity"
                       type="text"
-                      {...register(`material.${index}.quantity`)}
+                      {...register(`material.${index}.quantity`, {
+                        valueAsNumber: true,
+                      })}
                       className={inputClass}
                       placeholder="Quantity"
                     />
@@ -396,30 +501,49 @@ export const Shipment: React.FC = () => {
                     )}
                   </div>
                   <div className="flex-1">
+                    <label
+                      htmlFor={`material-route-${index}`}
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                      Route
+                    </label>
+                    <select
+                      id={`material-route-${index}`}
+                      className={selectClass}
+                      value={
+                        watchedMaterials?.[index]?.source && watchedMaterials?.[index]?.destination
+                          ? `${watchedMaterials[index].source} - ${watchedMaterials[index].destination}`
+                          : ""
+                      }
+                      onChange={(e) =>
+                        handleRouteSelection(index, e.target.value)
+                      }
+                    >
+                      <option value="">Select Route</option>
+                      {validRoutes.map((route, routeIndex) => (
+                        <option
+                          key={routeIndex}
+                          value={`${route.source} - ${route.destination}`}
+                        >
+                          {route.source} - {route.destination}
+                        </option>
+                      ))}
+                    </select>
+                    {(errors.material?.[index]?.source ||
+                      errors.material?.[index]?.destination) && (
+                      <p className="mt-1 text-sm text-red-600">
+                        Please select a route
+                      </p>
+                    )}
+                    {/* Hidden inputs to maintain form values */}
                     <input
-                      type="text"
+                      type="hidden"
                       {...register(`material.${index}.source`)}
-                      className={inputClass}
-                      placeholder="Source"
                     />
-                    {errors.material?.[index]?.source && (
-                      <p className="mt-1 text-sm text-red-600">
-                        {errors.material[index].source?.message}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex-1">
                     <input
-                      type="text"
+                      type="hidden"
                       {...register(`material.${index}.destination`)}
-                      className={inputClass}
-                      placeholder="Destination"
                     />
-                    {errors.material?.[index]?.destination && (
-                      <p className="mt-1 text-sm text-red-600">
-                        {errors.material[index].destination?.message}
-                      </p>
-                    )}
                   </div>
                   {materialFields.length > 1 && (
                     <button

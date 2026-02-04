@@ -1,6 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNumber, IsString, IsOptional } from 'class-validator';
 
+export class VehicleTypeFilterDto {
+  @ApiProperty({ required: false })
+  @IsOptional()
+  search: string;
+}
+
 export class VehicleTypeDto {
   @ApiProperty({ required: false })
   @IsNumber()

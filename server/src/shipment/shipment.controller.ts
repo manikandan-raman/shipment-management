@@ -8,10 +8,12 @@ import {
   Delete,
   HttpCode,
   HttpStatus,
+  Query,
 } from '@nestjs/common';
 import { ShipmentService } from './shipment.service';
 import { CreateShipmentDto } from './dto/create-shipment.dto';
 import { UpdateShipmentDto } from './dto/update-shipment.dto';
+import { ShipmentFilterDto } from './dto/shipment.dto';
 import { ApiNotFoundResponse } from '@nestjs/swagger';
 
 @Controller('shipments')
@@ -25,8 +27,8 @@ export class ShipmentController {
   }
 
   @Get()
-  findAll() {
-    return this.shipmentService.findAll();
+  findAll(@Query() queryParams: ShipmentFilterDto) {
+    return this.shipmentService.findAll(queryParams);
   }
 
   @ApiNotFoundResponse()
